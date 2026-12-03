@@ -4,31 +4,26 @@
 
 ```sh
 java scripts/Gradle.java test   # JUnit 5 and jqwik tests
-java scripts/Check.java         # every gate, as CI and the factory run it
+java scripts/Check.java         # every gate
 ```
 
 ## Policy
 
-- Line coverage of the library (measured by Kover) must stay at or above 80 %; the gate fails
-  below it.
-- Tests exercise the public API. They assert every observable effect: returned values, thrown
-  exceptions (`assertThrows<T>`) and their messages.
-- Property tests (jqwik `@Property`) state invariants such as idempotence or round trips.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+- Tests exercise the public API and assert returned values, thrown exceptions and their messages.
+- Property tests (jqwik `@Property`) state invariants: determinism and findings staying inside the text (`AnalyzerPropertiesTest`), idempotence and trimming of `Text.normalize` (`TextPropertiesTest`).
+- Each rule has at least one positive and one negative sample (`RulesTest`, `Samples.cases()`).
+- Tests are deterministic: no network, no environment reads, temporary directories for file fixtures.
 
-## Tiers
+## Test files
 
-- Local tier (every gate run, coverage measured here): unit and property tests, plus conformance
-  on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Tag the test class or function
-  with `@Tag("conformance")`; the Gradle test task excludes the tag unless `FABRICA_CI=1`, while
-  the lint gate always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs the full
-  suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify every
-  download against a pinned SHA-256), and tests skip cleanly (`Assumptions.assumeTrue`) when their
-  tool is missing.
+- `RulesTest.kt`: unit tests for each rule SK088-R01 to R07, comment and long-line handling, null checks on signatures, `equals` on signatures, severity and line numbers.
+- `AnalyzerPropertiesTest.kt`: jqwik properties of `Rules.analyze`.
+- `CliTest.kt`: end-to-end runs of `runCli` with JSON and Markdown output, exit codes 0, 1 and 2, byte-identical sorted output, ignored directories, limits and clipped messages.
+- `ReportTest.kt`: JSON and Markdown escaping and the empty report.
+- `TextTest.kt` and `TextPropertiesTest.kt`: `Text.normalize` and `BlankInputException`.
+- `DocsTest.kt`: README section headings and length, presence of the documentation files, and the skill frontmatter.
+- `Samples.kt`: inert sample sources used as input text; they are never compiled or executed.
 
 ## Layout
 
-Tests live in `src/test/kotlin/` in the library's package, one `*Test.kt` class per area.
-Fixtures and golden files go in `src/test/resources/fixtures/`.
+Tests live in `src/test/kotlin/` in the library's package. Samples are kept in `Samples.kt` and written to temporary directories by the end-to-end tests.

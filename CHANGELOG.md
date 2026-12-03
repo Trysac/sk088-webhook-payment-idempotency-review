@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add the `webhook-pay-review` CLI with rules SK088-R01 to SK088-R07 for payment webhook receivers and payment calls (JSON and Markdown output, exit codes 0/1/2), the Lite skill and the PRO pack.
 - Initial project structure from the factory utility template.

@@ -1,48 +1,61 @@
 # webhook-payment-idempotency-review
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/sk088-webhook-payment-idempotency-review/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/sk088-webhook-payment-idempotency-review/actions/workflows/ci.yml)
+Deterministic Kotlin library and CLI that reviews payment webhook receivers and payment calls in Kotlin and Java sources for signature verification, timestamp tolerance, duplicate events, idempotency keys, acknowledgement order and event ordering. It is provider-neutral, makes no network calls, reads no environment variables and never executes the analysed code. The analysis is heuristic: it reports patterns, not proofs.
 
-Review payment webhook receivers and payment calls in Kotlin for signature checks, retries, duplicate events and reconciliation. Reads Kotlin/Java sources; provider-neutral
-
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+The repository also ships the free Lite agent skill in `skill/webhook-payment-idempotency-review/`, which works without building anything (POSIX sh and awk).
 
 ## Install
 
-Maven coordinates `io.github.trysac:webhook-payment-idempotency-review`. Until it is published to Maven Central, build
-it from a release tag through JitPack (`https://jitpack.io`), then
-declare in `build.gradle.kts`:
+Requires JDK 21 and Kotlin 2.
 
-```kotlin
-dependencies {
-    implementation("io.github.trysac:webhook-payment-idempotency-review:0.1.0")
-}
+```sh
+java scripts/Gradle.java classes
+alias webhook-pay-review='kotlin -cp build/classes/kotlin/main io.github.trysac.webhook_payment_idempotency_review.MainKt'
 ```
 
-Requires Java 21 or newer. No dependencies outside the Kotlin standard library.
+The `kotlin` launcher puts the Kotlin runtime on the classpath. The full gates run with `java scripts/Check.java`.
 
 ## Usage
 
-```kotlin
-import io.github.trysac.webhook_payment_idempotency_review.Text
-
-// normalize trims surrounding whitespace and lower-cases the text.
-val name = Text.normalize("  Hello World ") // "hello world"
-
-// Blank input is rejected explicitly instead of returning an empty string.
-Text.normalize("   ") // throws BlankInputException ("input is blank")
+```sh
+webhook-pay-review scan <path> [--format json|md]
 ```
 
-## Documentation
+The default format is `md`. Example: `PayClient.kt` charges a card without an idempotency key.
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+```sh
+webhook-pay-review scan src --format json
+```
 
-## License
+```json
+{"count":1,"findings":[{"file":"PayClient.kt","line":3,"rule":"SK088-R05","severity":"error","message":"Payment call without an idempotency key."}]}
+```
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+Rules SK088-R01 to SK088-R07 are described in `docs/rules.md`; commands and flags in `docs/usage.md`.
+
+Library use:
+
+```kotlin
+import io.github.trysac.webhook_payment_idempotency_review.Reviewer
+import java.nio.file.Path
+
+fun main() {
+    for (f in Reviewer.scan(Path.of("src"))) println("${f.file}:${f.line}: ${f.rule} ${f.message}")
+}
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No findings |
+| 1 | At least one finding |
+| 2 | Usage error or unreadable input |
+
+Public API: `Reviewer.scan(root, maxFiles, maxFileBytes)`, `Reviewer.analyze(path, text)`, `Report.toJson`, `Report.toMarkdown`, `runCli`, `Text.normalize`. Errors: `ReviewException` with a stable `code` (`usage`, `path_not_found`, `too_many_files`, `file_too_large`, `io_error`); `Text.normalize` throws `BlankInputException`.
+
+Limits: 5000 files per scan, 1 MiB per file, directory depth 32, lines over 2000 characters are ignored. Directories named `build`, `.git`, `.gradle` and `node_modules` are skipped.
+
+See [docs/SECURITY.md](docs/SECURITY.md) for the threat model.
+
+MIT licensed. Defensive use on your own code only.
