@@ -1,6 +1,8 @@
 ---
 name: webhook-payment-idempotency-review
 description: "Review payment webhook receivers and payment calls in Kotlin for signature checks, retries, duplicate events and reconciliation. Reads Kotlin/Java sources; provider-neutral. Use when reviewing payment webhooks or preventing duplicate charges."
+metadata:
+  version: "1.0.0"
 ---
 
 # Webhook and payment idempotency review (Lite)
@@ -11,6 +13,14 @@ description: "Review payment webhook receivers and payment calls in Kotlin for s
 - A controller receives an `event` and updates an order.
 - Charge requests are sent without an `Idempotency-Key`.
 - A signature is compared with `==`.
+
+## When NOT to use
+
+- Generic message consumers and outbox delivery: use outbox-idempotency.
+- Payment provider account settings: the review reads Kotlin/Java sources, not provider dashboards.
+- PCI DSS scope assessment: this is a code review, not a compliance assessment.
+- Receivers written in other languages: the rules target Kotlin and Java.
+- Smart contract payments: use solidity-contract-review.
 
 ## Agent flow
 
